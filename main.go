@@ -112,13 +112,14 @@ func child() {
 		panic(fmt.Errorf("device setup failed: %w", err))
 	}
 
-	// For now, use chroot instead of pivot_root
-	fmt.Printf("[child] Changing root to %s (using chroot)\n", fs.MergedDir)
-	if err := syscall.Chroot(fs.MergedDir); err != nil {
-		panic(fmt.Errorf("chroot failed: %w", err))
+	// Make all mounts private before pivot_root
+	if err := syscall.Mount("", "/", "", syscall.MS_PRIVATE|syscall.MS_REC, ""); err != nil {
+		panic(fmt.Errorf("remount private failed: %w", err))
 	}
-	if err := os.Chdir("/"); err != nil {
-		panic(fmt.Errorf("chdir failed: %w", err))
+
+	// Pivot root into the container filesystem
+	if err := fs.PivotRoot(); err != nil {
+		panic(fmt.Errorf("pivot_root failed: %w", err))
 	}
 
 	// Set hostname
