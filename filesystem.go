@@ -57,17 +57,17 @@ func (fs *ContainerFS) Setup() error {
 	// 1. Create upper, work, and merged directories
 	//    Use: os.MkdirAll(path, 0755)
 	fmt.Println("Creating upper, work, merged directories")
-	if err:= os.MkdirAll(fs.UpperDir, 0755); err != nil {
+	if err := os.MkdirAll(fs.UpperDir, 0755); err != nil {
 		return fmt.Errorf("failed to create upper dir: %w", err)
 	}
-	if err:= os.MkdirAll(fs.WorkDir, 0755); err != nil {
+	if err := os.MkdirAll(fs.WorkDir, 0755); err != nil {
 		return fmt.Errorf("failed to create work dir: %w", err)
 	}
-	if err:= os.MkdirAll(fs.MergedDir, 0755); err != nil {
+	if err := os.MkdirAll(fs.MergedDir, 0755); err != nil {
 		return fmt.Errorf("failed to create merged dir: %w", err)
 	}
 	fmt.Println("Successfully created upper, work, merged directories")
-	
+
 	// 2. Mount overlayfs
 	//    Format: "lowerdir=%s,upperdir=%s,workdir=%s"
 	//    Use: syscall.Mount("overlay", mergedDir, "overlay", 0, options)
@@ -93,18 +93,20 @@ func (fs *ContainerFS) Setup() error {
 		return fmt.Errorf("failed to create tmp dir: %w", err)
 	}
 	fmt.Println("Successfully created essential directories")
-	
+
 	fmt.Println("[fs] Container filesystem setup complete")
 	return nil
 }
 
 // MountProc mounts /proc inside the container
+// Proc file system (procfs) is a virtual file system created on the fly when the system boots
+// and is dissolved at the time of system shutdown. It contains useful information about the processes
+// that are currently running, it is regarded as a control and information center for the kernel. The
+// proc file system also provides a communication medium between kernel space and user space.
 func (fs *ContainerFS) MountProc() error {
 	procPath := filepath.Join(fs.MergedDir, "proc")
 	fmt.Printf("[fs] Mounting /proc at %s\n", procPath)
 
-	// TODO: YOUR CODE HERE
-	// Use: syscall.Mount("proc", procPath, "proc", 0, "")
 	if err := syscall.Mount("proc", procPath, "proc", 0, ""); err != nil {
 		return fmt.Errorf("proc mount failed: %w", err)
 	}
@@ -119,7 +121,7 @@ func (fs *ContainerFS) MountSys() error {
 	fmt.Printf("[fs] Mounting /sys at %s\n", sysPath)
 
 	// TODO: YOUR CODE HERE
-	// Use: syscall.Mount("sysfs", sysPath, "sysfs", 0, "")	
+	// Use: syscall.Mount("sysfs", sysPath, "sysfs", 0, "")
 	if err := syscall.Mount("sysfs", sysPath, "sysfs", 0, ""); err != nil {
 		return fmt.Errorf("sys mount failed: %w", err)
 	}
@@ -167,39 +169,39 @@ func (fs *ContainerFS) SetupDevices() error {
 
 // PivotRoot changes the root filesystem to the container's filesystem
 func (fs *ContainerFS) PivotRoot() error {
-    fmt.Printf("[fs] Pivoting root to %s\n", fs.MergedDir)
+	fmt.Printf("[fs] Pivoting root to %s\n", fs.MergedDir)
 
-    // 1. Create .pivot_root directory inside merged
-    oldRoot := filepath.Join(fs.MergedDir, ".pivot_root")
-    if err := os.MkdirAll(oldRoot, 0700); err != nil {
-        return fmt.Errorf("failed to create .pivot_root directory: %w", err)
-    }
-    fmt.Printf("[fs] Created .pivot_root at %s\n", oldRoot)
+	// 1. Create .pivot_root directory inside merged
+	oldRoot := filepath.Join(fs.MergedDir, ".pivot_root")
+	if err := os.MkdirAll(oldRoot, 0700); err != nil {
+		return fmt.Errorf("failed to create .pivot_root directory: %w", err)
+	}
+	fmt.Printf("[fs] Created .pivot_root at %s\n", oldRoot)
 
-    // 2. Call pivot_root
-    if err := syscall.PivotRoot(fs.MergedDir, oldRoot); err != nil {
-        return fmt.Errorf("pivot_root failed: %w", err)
-    }
-    fmt.Println("[fs] pivot_root syscall succeeded")
+	// 2. Call pivot_root
+	if err := syscall.PivotRoot(fs.MergedDir, oldRoot); err != nil {
+		return fmt.Errorf("pivot_root failed: %w", err)
+	}
+	fmt.Println("[fs] pivot_root syscall succeeded")
 
-    // 3. Change to new root
-    if err := os.Chdir("/"); err != nil {
-        return fmt.Errorf("chdir to / failed: %w", err)
-    }
-    fmt.Println("[fs] Changed directory to new root /")
+	// 3. Change to new root
+	if err := os.Chdir("/"); err != nil {
+		return fmt.Errorf("chdir to / failed: %w", err)
+	}
+	fmt.Println("[fs] Changed directory to new root /")
 
-    // 4. Unmount old root (path is now /.pivot_root)
-    if err := syscall.Unmount("/.pivot_root", syscall.MNT_DETACH); err != nil {
-        return fmt.Errorf("unmount old root failed: %w", err)
-    }
-    fmt.Println("[fs] Unmounted old root")
+	// 4. Unmount old root (path is now /.pivot_root)
+	if err := syscall.Unmount("/.pivot_root", syscall.MNT_DETACH); err != nil {
+		return fmt.Errorf("unmount old root failed: %w", err)
+	}
+	fmt.Println("[fs] Unmounted old root")
 
-    // 5. Remove old root directory
-    if err := os.RemoveAll("/.pivot_root"); err != nil {
-        return fmt.Errorf("failed to remove .pivot_root: %w", err)
-    }
-    fmt.Println("[fs] Removed .pivot_root directory")
+	// 5. Remove old root directory
+	if err := os.RemoveAll("/.pivot_root"); err != nil {
+		return fmt.Errorf("failed to remove .pivot_root: %w", err)
+	}
+	fmt.Println("[fs] Removed .pivot_root directory")
 
-    fmt.Println("[fs] PivotRoot complete - now in isolated filesystem!")
-    return nil
+	fmt.Println("[fs] PivotRoot complete - now in isolated filesystem!")
+	return nil
 }
